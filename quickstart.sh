@@ -43,7 +43,7 @@ diagnose() {
   kubectl get pods -A
   crashing | while read -r namespace pod; do
     echo "--- last lines of $pod"
-    kubectl logs -n "$namespace" "$pod" --all-containers --previous --tail=40 2>/dev/null || true
+    kubectl logs -n "$namespace" "$pod" --all-containers --tail=40 || true
   done
   kubectl logs -n egov job/bootstrap --tail=20 2>/dev/null || true
 }

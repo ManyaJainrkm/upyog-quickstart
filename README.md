@@ -8,7 +8,7 @@ This repository starts its grievance module (PGR) on one machine with one comman
 
 ## Run it
 
-You need Docker with about 9 GB of memory, plus [k3d](https://k3d.io), kubectl, Helm and jq.
+You need Docker with about 6 GB of memory, plus [k3d](https://k3d.io), kubectl, Helm and jq.
 
 ```bash
 ./quickstart.sh up

@@ -25,8 +25,8 @@ need() { for tool in "$@"; do command -v "$tool" >/dev/null || { echo "Please in
 check_memory() {
   local have
   have=$(docker info --format '{{.MemTotal}}')
-  if ((have < 9000000000)); then
-    echo "Docker has $((have / 1024 / 1024)) MB of memory. UPYOG needs about 9 GB, or its services get killed and restart forever."
+  if ((have < 6000000000)); then
+    echo "Docker has $((have / 1024 / 1024)) MB of memory. UPYOG needs about 6 GB, or its services get killed and restart forever."
     echo "Give Docker more memory, use GitHub Codespaces, or set SKIP_MEMORY_CHECK=1 to try anyway."
     [[ ${SKIP_MEMORY_CHECK:-} == 1 ]] || exit 1
   fi

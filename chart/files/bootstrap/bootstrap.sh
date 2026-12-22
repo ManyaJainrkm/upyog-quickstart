@@ -23,9 +23,10 @@ post() { # url, JSON on stdin -> response on stdout
 create_user() { # username mobile role
   found=$(jq -n --arg t "$CITY" --arg u "$1" '{tenantId: $t, userName: $u, userType: "EMPLOYEE"}' | post "$USER/_search")
   if [ "$(echo "$found" | jq '.user | length')" -gt 0 ]; then echo "user $1 exists"; return; fi
-  jq -n --arg t "$CITY" --arg u "$1" --arg m "$2" --arg r "$3" --arg p "$DEMO_PASSWORD" '{user: {
+  # The staff menu is looked up at state level, so EMPLOYEE is granted there as well.
+  jq -n --arg t "$CITY" --arg s "$STATE" --arg u "$1" --arg m "$2" --arg r "$3" --arg p "$DEMO_PASSWORD" '{user: {
     userName: $u, name: $u, mobileNumber: $m, type: "EMPLOYEE", active: true, password: $p, tenantId: $t,
-    roles: (["EMPLOYEE", $r] | map({name: ., code: ., tenantId: $t}))}}' | post "$USER/users/_createnovalidate" >/dev/null
+    roles: [["EMPLOYEE", $s], ["EMPLOYEE", $t], [$r, $t] | {name: .[0], code: .[0], tenantId: .[1]}]}}' | post "$USER/users/_createnovalidate" >/dev/null
   echo "user $1 created"
 }
 
@@ -49,8 +50,10 @@ create_workflow() {
 
 load_labels() {
   curl -fsSL --retry 5 -o /tmp/seed.json "$LABELS_URL"
-  jq -c --arg t "$STATE" '
+  # labels.json fills in what that file, which is older than this UI, does not have.
+  jq -c --arg t "$STATE" --slurpfile extra /bootstrap/labels.json '
     [.item[] | select(.name | startswith("Upsert")) | .request.body.raw | fromjson | .messages[]]
+    + [$extra[0] | to_entries[] | {code: .key, message: .value, module: "rainmaker-common", locale: "en_IN"}]
     | unique_by([.module, .locale, .code]) | range(0; length; 400) as $i | {tenantId: $t, messages: .[$i:$i + 400]}' /tmp/seed.json >/tmp/batches
   while read -r batch; do echo "$batch" | post "$LABELS/_upsert" >/dev/null; done </tmp/batches
   echo "UI labels loaded"

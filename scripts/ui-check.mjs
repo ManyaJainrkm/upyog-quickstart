@@ -1,70 +1,121 @@
+// Uses the web app the way people do: a citizen files a complaint through the
+// form, then the grievance officer finds it in their inbox.
+// Saves a screenshot of each page to screenshots/ and exits 1 on any failure.
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+
 const base = process.env.BASE_URL || "http://localhost:8080";
+const mobile = process.env.MOBILE || "9876543210";
+const password = process.env.DEMO_PASSWORD;
+if (!password) throw new Error("Set DEMO_PASSWORD. ./quickstart.sh login prints it.");
+
 mkdirSync("screenshots", { recursive: true });
 const browser = await chromium.launch();
-let n = 0, page;
-const fresh = async () => {
-  page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
-  page.setDefaultTimeout(10000);
-  page.on("response", (r) => { if (r.status() >= 400) console.log("  ", r.status(), r.request().method(), r.url().slice(0, 170)); });
-  page.on("pageerror", (e) => console.log("   page error:", e.message.slice(0, 200)));
-};
-const shot = async (name) => {
-  await page.waitForTimeout(5000);
-  await page.screenshot({ path: `screenshots/${++n}-${name}.png` });
-  console.log("==", name, page.url(), "|", (await page.innerText("body")).replace(/\s+/g, " ").slice(0, 400));
-  console.log("untranslated:", [...new Set((await page.innerText("body")).match(/\b[A-Z]{2,}_[A-Z_]+\b/g) || [])].join(" "));
-  console.log((await page.locator("input:visible,button:visible,select:visible").evaluateAll((els) => els.map((e) => e.outerHTML.slice(0, 170)))).join("\n"));
-};
-const go = async (name, path) => { await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 }); await shot(name); };
-const attempt = async (name, fn) => { try { await fn(); } catch (e) { console.log("!! ", name, e.message.slice(0, 400)); } };
-await fresh();
-await attempt("citizen", async () => {
-  await go("home", "/upyog-ui/citizen");
-  await go("citizen-login", "/upyog-ui/citizen/login");
+let page;
+let shots = 0;
+
+async function newVisitor() {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on("response", (r) => {
+    if (r.status() >= 400) console.log(`    ${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+  });
+}
+
+async function open(path) {
+  await page.goto(`${base}/upyog-ui${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+}
+
+async function done(step) {
+  await page.waitForTimeout(1500); // let the page settle for the screenshot
+  await page.screenshot({ path: `screenshots/${String(++shots).padStart(2, "0")}-${step.toLowerCase().replace(/\W+/g, "-")}.png` });
+  console.log(`ok  ${step}`);
+}
+
+// Picks an option from the nth dropdown on the page: the named one, or the first.
+async function choose(nth, name) {
+  await page.locator("input.employee-select-wrap--elipses:visible").nth(nth).click();
+  const options = page.locator(".options-card > *:visible, .profile-dropdown--item:visible");
+  await (name ? options.filter({ hasText: name }) : options).first().click();
+}
+
+const next = () => page.getByRole("button", { name: /^(next|submit)$/i }).click();
+const skip = () => page.getByText(/skip/i).first().click();
+const at = (step) => page.waitForURL(`**/create-complaint/${step}`);
+
+try {
+  await newVisitor();
+  await open("/citizen/login");
   await page.getByPlaceholder("Search your city").click();
   await page.getByText("City A", { exact: true }).last().click();
-  await page.locator("input[type=tel]").fill(process.env.MOBILE || "9876543210");
-  for (const box of await page.locator("input[type=checkbox]").all()) await box.check({ force: true });
+  await page.locator("input[type=tel]").fill(mobile);
+  await done("Citizen login");
   await page.getByRole("button", { name: "Continue" }).click();
-  await shot("citizen-otp");
+  await page.waitForURL("**/login/otp");
   await page.locator("input:visible").first().click();
   await page.keyboard.type("123456", { delay: 100 });
-  await shot("citizen-otp-filled");
-  const next = page.locator("button.login-primary-button:enabled");
-  if (await next.count()) await next.first().click();
-  await shot("citizen-home");
-  await go("my-complaints", "/upyog-ui/citizen/pgr/complaints");
-  await go("new-complaint", "/upyog-ui/citizen/pgr/create-complaint/complaint-type");
-  for (let step = 1; step <= 10; step++) {
-    const before = page.url();
-    for (const box of await page.locator("main input.employee-select-wrap--elipses:visible, .citizen .employee-select-wrap--elipses:visible, .employee-select-wrap--elipses:visible").all()) {
-      await box.click().catch(() => {});
-      const options = page.locator(".options-card > *:visible, .profile-dropdown--item:visible");
-      console.log("options:", (await options.allInnerTexts()).slice(0, 8).join(" ; "));
-      if (await options.count()) await options.first().click();
-      await page.waitForTimeout(700);
-    }
-    for (const area of await page.locator("textarea:visible").all()) await area.fill("Streetlight not working");
-    await shot(`complaint-step${step}`);
-    const go = page.locator("button.submit-bar:visible:enabled, .submit-bar:visible:not(.submit-bar-disabled)");
-    const skip = page.getByText(/skip/i);
-    if (await go.count()) await go.first().click(); else if (await skip.count()) await skip.first().click(); else break;
-    await page.waitForTimeout(1500);
-    if (page.url() === before && /response/.test(before)) break;
-  }
-});
-await fresh();
-await attempt("staff", async () => {
-  await go("staff-login", "/upyog-ui/employee/user/login");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.waitForURL((url) => !url.pathname.includes("/login"));
+  await done("Citizen home");
+
+  await open("/citizen/pgr/create-complaint/complaint-type");
+  await choose(0, "Streetlights");
+  await choose(1);
+  await choose(2, "LOW");
+  await done("Complaint type");
+  await next();
+  await at("map");
+  await done("Complaint map");
+  await skip();
+  await at("pincode");
+  await skip();
+  await at("address");
+  await choose(0, "City A");
+  await choose(1);
+  await done("Complaint address");
+  await next();
+  await at("landmark");
+  await skip();
+  await at("upload-photos");
+  await skip();
+  await at("additional-details");
+  await page.locator("textarea").fill("The streetlight outside the school has been off for a week.");
+  await done("Complaint details");
+  await next();
+  await at("response");
+  const id = (await page.getByText(/PG-PGR-[\d-]+/).first().innerText()).match(/PG-PGR-[\d-]+/)[0];
+  await done("Complaint filed");
+  console.log(`    ${id}`);
+
+  await open("/citizen/pgr/complaints");
+  await page.getByText(id).first().waitFor();
+  await done("My complaints");
+
+  await newVisitor();
+  await open("/employee/user/login");
   await page.locator("input[name=username]").fill("GRO");
-  await page.locator("input[name=password]").fill(process.env.DEMO_PASSWORD);
-  await page.locator(".select input, input[name=city]").last().click();
-  await shot("staff-city");
+  await page.locator("input[name=password]").fill(password);
+  await page.getByPlaceholder("Search your city").click();
   await page.getByText("City A", { exact: true }).last().click();
-  await page.locator("button[type=submit], .submit-bar").first().click();
-  await shot("staff-home");
-  await go("staff-inbox", "/upyog-ui/employee/pgr/inbox");
-});
-await browser.close();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL((url) => !url.pathname.includes("/login"));
+  await page.getByText("Welcome, GRO").waitFor();
+  await done("Staff home");
+
+  await open("/employee/pgr/inbox");
+  await page.getByText("Assigned to all").click();
+  await page.getByText(id).first().waitFor();
+  await done("Staff inbox");
+  console.log("The web app works.");
+} catch (error) {
+  console.log(`FAILED at ${page.url()}\n${error.message}`);
+  const text = await page.innerText("body").catch(() => "");
+  console.log(`Page text: ${text.replace(/\s+/g, " ").slice(0, 900)}`);
+  const controls = page.locator("input:visible, button:visible");
+  console.log((await controls.evaluateAll((all) => all.map((e) => e.outerHTML.replace(/ value="[^"]*"/, "").slice(0, 160)))).join("\n"));
+  await page.screenshot({ path: "screenshots/failed.png" });
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

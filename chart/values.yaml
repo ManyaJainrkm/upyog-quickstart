@@ -64,7 +64,8 @@ services:
     secretEnv: enc-service
 
   egov-user:
-    tag: v2.9.1-27de0a759f-249
+    # Build 249 is newer, but citizen signup fails there: it needs a ClientDetailsService bean that build lacks.
+    tag: v2.9.1-0dda22dfe8-246
     context: user
     migrate: egov_user_schema
     waitFor: [egov-enc-service:8080, "redis.backbone:6379"]
@@ -72,6 +73,9 @@ services:
       # Citizens log in with a one-time password. No SMS gateway here, so it is fixed.
       CITIZEN_LOGIN_PASSWORD_OTP_FIXED_ENABLED: "true"
       OTP_VALIDATION_REGISTER_MANDATORY: "false"
+      # Signup logs the citizen in by posting to this host plus "/auth/token", a path this build does not
+      # serve. Ending the host in a query string sends the request to the real token endpoint.
+      EGOV_USER_HOST: http://egov-user:8080/user/oauth/token?path=
 
   egov-idgen:
     tag: v2.9.0-a9be5cfcb0-39

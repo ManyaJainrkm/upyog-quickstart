@@ -12,17 +12,18 @@ metadata:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-delete-policy: before-hook-creation
 spec:
-  backoffLimit: 5
+  backoffLimit: 2
   template:
     spec:
       restartPolicy: Never
       containers:
         - name: bootstrap
-          image: {{ .Values.images.curl }}
-          command: [sh, /bootstrap/bootstrap.sh]
+          image: {{ .Values.images.alpine }}
+          command: [sh, -ec, "apk add -q --no-cache curl jq && exec sh /bootstrap/bootstrap.sh"]
           env:
             - { name: STATE, value: {{ .Values.tenant }} }
             - { name: CITY, value: {{ .Values.city }} }
+            - { name: LABELS_URL, value: {{ .Values.labelsUrl | quote }} }
             - { name: DEMO_PASSWORD, valueFrom: { secretKeyRef: { name: demo-users, key: password } } }
           volumeMounts: [{ name: bootstrap, mountPath: /bootstrap }]
       volumes: [{ name: bootstrap, configMap: { name: bootstrap } }]

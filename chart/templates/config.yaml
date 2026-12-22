@@ -29,4 +29,9 @@ data:
   EGOV_IDGEN_HOST: http://egov-idgen:8080/
   EGOV_WORKFLOW_HOST: http://egov-workflow-v2:8080/
   EGOV_LOCALIZATION_HOST: http://egov-localization:8080
+  EGOV_OTP_HOST: http://egov-otp:8080/
+  OTP_HOST: http://egov-otp:8080/
+  USER_HOST: http://egov-user:8080/
+  EGOV_SERVICES_EGOV_MDMS_HOSTNAME: http://egov-mdms-service:8080/
+  EGOV_LOCALISATION_HOST: http://egov-localization:8080
   EGOV_SERVICES_ACCESSCONTROL_HOST: http://egov-accesscontrol:8080/

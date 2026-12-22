@@ -1,42 +1,62 @@
 #!/bin/sh
-# Creates the demo staff and the grievance workflow. Safe to run again.
+# Creates the demo staff, the grievance workflow and the UI labels. Safe to run again.
 set -eu
 
-request_info='{"apiId":"Rainmaker","ver":"1.0","ts":0,"action":"","did":"1","key":"","msgId":"bootstrap|en_IN","userInfo":{"id":1,"uuid":"bootstrap","userName":"bootstrap","name":"bootstrap","type":"SYSTEM","tenantId":"'"$STATE"'","roles":[{"name":"Superuser","code":"SUPERUSER","tenantId":"'"$STATE"'"}]}}'
+USER=http://egov-user:8080/user
+WORKFLOW=http://egov-workflow-v2:8080/egov-workflow-v2/egov-wf/businessservice
+LABELS=http://egov-localization:8080/localization/messages/v1
 
-post() { # url json -> body on stdout, fails on an HTTP error
-  code=$(curl -sS -o /tmp/response -w '%{http_code}' -H 'Content-Type: application/json' -d "$2" "$1")
+post() { # url, JSON on stdin -> response on stdout
+  code=$(jq -c --arg state "$STATE" '. + (
+      {apiId: "Rainmaker", ver: "1.0", ts: 0, msgId: "bootstrap|en_IN", userInfo: {
+        id: 1, uuid: "bootstrap", userName: "bootstrap", name: "bootstrap", type: "SYSTEM", tenantId: $state,
+        roles: [{name: "Superuser", code: "SUPERUSER", tenantId: $state}]}}
+      | {RequestInfo: ., requestInfo: .})' |
+    curl -sS -o /tmp/response -w '%{http_code}' -H 'Content-Type: application/json' -d @- "$1")
+  if [ "$code" -ge 300 ]; then
+    echo "$1 returned $code: $(head -c 1500 /tmp/response)" >&2
+    exit 1
+  fi
   cat /tmp/response
-  [ "$code" -lt 300 ]
 }
 
-role() { printf '{"name":"%s","code":"%s","tenantId":"%s"}' "$1" "$1" "$2"; }
-
-create_user() { # username mobile roles
-  found=$(post http://egov-user:8080/user/_search \
-    '{"RequestInfo":'"$request_info"',"tenantId":"'"$CITY"'","userName":"'"$1"'","userType":"EMPLOYEE"}') || { echo "$found"; exit 1; }
-  case $found in *'"uuid"'*) echo "user $1 exists"; return ;; esac
-  out=$(post http://egov-user:8080/user/users/_createnovalidate \
-    '{"requestInfo":'"$request_info"',"user":{"userName":"'"$1"'","name":"'"$1"'","mobileNumber":"'"$2"'","type":"EMPLOYEE","active":true,"password":"'"$DEMO_PASSWORD"'","tenantId":"'"$CITY"'","roles":['"$3"']}}') \
-    || { echo "could not create $1: $out"; exit 1; }
+create_user() { # username mobile role
+  found=$(jq -n --arg t "$CITY" --arg u "$1" '{tenantId: $t, userName: $u, userType: "EMPLOYEE"}' | post "$USER/_search")
+  if [ "$(echo "$found" | jq '.user | length')" -gt 0 ]; then echo "user $1 exists"; return; fi
+  jq -n --arg t "$CITY" --arg u "$1" --arg m "$2" --arg r "$3" --arg p "$DEMO_PASSWORD" '{user: {
+    userName: $u, name: $u, mobileNumber: $m, type: "EMPLOYEE", active: true, password: $p, tenantId: $t,
+    roles: (["EMPLOYEE", $r] | map({name: ., code: ., tenantId: $t}))}}' | post "$USER/users/_createnovalidate" >/dev/null
   echo "user $1 created"
 }
 
-create_user GRO 9999900001 "$(role EMPLOYEE "$CITY"),$(role GRO "$CITY")"
-create_user LME 9999900002 "$(role EMPLOYEE "$CITY"),$(role PGR_LME "$CITY")"
+workflow_exists() { # attempt
+  # UPYOG caches an empty answer until the next create, so each attempt asks a slightly different question.
+  found=$(echo '{}' | post "$WORKFLOW/_search?tenantId=$STATE&businessServices=PGR,attempt-$1")
+  [ "$(echo "$found" | jq '.BusinessServices | length')" -gt 0 ]
+}
 
-wf=http://egov-workflow-v2:8080/egov-workflow-v2/egov-wf/businessservice
-search() { post "$wf/_search?tenantId=$STATE&businessServices=PGR" '{"RequestInfo":'"$request_info"'}'; }
-found=$(search) || { echo "$found"; exit 1; }
-case $found in *'"PGR"'*) echo "workflow exists"; exit 0 ;; esac
+create_workflow() {
+  if workflow_exists 0; then echo "workflow exists"; return; fi
+  jq '{BusinessServices: [.]}' /bootstrap/pgr-workflow.json | post "$WORKFLOW/_create" >/dev/null
+  # The service answers before the persister has written the row, so wait for the row.
+  for attempt in $(seq 1 45); do
+    if workflow_exists "$attempt"; then echo "workflow created"; return; fi
+    sleep 2
+  done
+  echo "the workflow was accepted but never reached the database" >&2
+  exit 1
+}
 
-out=$(post "$wf/_create" '{"RequestInfo":'"$request_info"',"BusinessServices":['"$(cat /bootstrap/pgr-workflow.json)"']}') \
-  || { echo "could not create the workflow: $out"; exit 1; }
+load_labels() {
+  curl -fsSL --retry 5 -o /tmp/seed.json "$LABELS_URL"
+  jq -c --arg t "$STATE" '
+    [.item[] | select(.name | startswith("Upsert")) | .request.body.raw | fromjson | .messages[]]
+    | unique_by([.module, .locale, .code]) | _nwise(400) | {tenantId: $t, messages: .}' /tmp/seed.json >/tmp/batches
+  while read -r batch; do echo "$batch" | post "$LABELS/_upsert" >/dev/null; done </tmp/batches
+  echo "UI labels loaded"
+}
 
-# The service answers before the persister has written the row, so wait for the row.
-for _ in $(seq 1 30); do
-  case $(search) in *'"PGR"'*) echo "workflow created"; exit 0 ;; esac
-  sleep 2
-done
-echo "the workflow was accepted but never reached the database"
-exit 1
+create_user GRO 9999900001 GRO
+create_user LME 9999900002 PGR_LME
+create_workflow
+load_labels

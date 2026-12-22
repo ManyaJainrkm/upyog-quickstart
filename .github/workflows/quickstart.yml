@@ -32,6 +32,19 @@ jobs:
         run: curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.1/install.sh | TAG=v5.8.1 bash
       - run: ./quickstart.sh up
       - run: ./quickstart.sh test
+      - name: Record memory use
+        run: |
+          export KUBECONFIG=$PWD/.kubeconfig
+          kubectl top pods -A --sort-by=memory
+          free -m
+      - name: Use the web app in a browser
+        run: |
+          npm install --no-save --silent playwright@1.49.1
+          npx playwright install --with-deps chromium >/dev/null
+          node scripts/ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: screenshots, if-no-files-found: ignore }
       - name: Collect logs
         if: failure() || cancelled()
         run: |
@@ -39,6 +52,6 @@ jobs:
           kubectl get pods -A -o wide
           for pod in $(kubectl get pods -n egov -o name); do
             echo "::group::$pod"
-            kubectl logs -n egov "$pod" --all-containers --tail=80 || true
+            kubectl logs -n egov "$pod" --all-containers --tail=200 || true
             echo "::endgroup::"
           done

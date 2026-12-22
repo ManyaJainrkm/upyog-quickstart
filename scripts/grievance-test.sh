@@ -9,7 +9,7 @@ MOBILE=${MOBILE:-98765$(printf '%05d' $((RANDOM % 100000)))}
 STATE=pg CITY=pg.citya
 
 say() { printf '%-38s %s\n' "$1" "$2"; }
-fail() { echo "FAILED: $1"; echo "$2" | head -c 2000; echo; exit 1; }
+fail() { printf 'FAILED: %s\n%.2000s\n' "$1" "$2" >&2; exit 1; }
 
 post() { # path json
   local out code

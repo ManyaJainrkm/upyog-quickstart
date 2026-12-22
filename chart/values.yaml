@@ -8,11 +8,15 @@ data:
   mdms: { repo: upyog/upyog-mdms-data, commit: 3e2fb0d164a0e162a9da47a4c1ab53af070fb8b2 }
   configs: { repo: upyog/upyog-configs, commit: 7ae26f7cc9e2da74a912d794b6771b93bb814b3f }
 
+# UI labels are loaded from the original quickstart's public seed file.
+labelsUrl: https://raw.githubusercontent.com/niua-org/UPYOG-DevOps-O/cfb335f0cdfe0f662439b532f024c2b7e105f6a6/deploy-as-code/bootstrap_scripts/seed_data.json
+
 images:
   postgres: postgres:15-alpine
   redis: redis:7-alpine
   kafka: apache/kafka:3.9.0
   curl: curlimages/curl:8.11.1
+  alpine: alpine:3.21
   busybox: busybox:1.37
 
 # Consumers only notice a new topic after a metadata refresh, so topics are created before they start.
@@ -23,6 +27,9 @@ kafkaTopics:
   - save-wf-businessservice
   - update-wf-businessservice
   - pgr-auto-escalation
+  - save-hrms-employee
+  - update-hrms-employee
+  - egov.core.notification.sms.otp
   - audit-create
   - process-audit-records
   - audit_data
@@ -64,6 +71,9 @@ services:
       # Citizens log in with a one-time password. No SMS gateway here, so it is fixed.
       CITIZEN_LOGIN_PASSWORD_OTP_FIXED_ENABLED: "true"
       OTP_VALIDATION_REGISTER_MANDATORY: "false"
+      # Signup logs the citizen in by posting to this host plus "/auth/token", a path that does not
+      # exist in this release. Ending the host in a query string sends it to the real token endpoint.
+      EGOV_USER_HOST: http://egov-user:8080/user/oauth/token?path=
 
   egov-idgen:
     tag: v2.9.0-a9be5cfcb0-39
@@ -78,6 +88,27 @@ services:
     context: localization
     migrate: egov_localization_schema
     waitFor: ["redis.backbone:6379"]
+
+  egov-otp:
+    tag: v2.9.0-a9be5cfcb0-24
+    context: otp
+    migrate: egov_otp_schema
+
+  user-otp:
+    tag: v2.9.0-3654216a04-21
+    context: user-otp
+    waitFor: [egov-otp:8080, egov-user:8080]
+
+  egov-location:
+    tag: v2.9.0-a9be5cfcb0-49
+    context: egov-location
+    waitFor: [egov-mdms-service:8080]
+
+  egov-hrms:
+    tag: v2.0.0-05f1b10692-38
+    context: egov-hrms
+    migrate: egov_hrms_schema
+    waitFor: [egov-mdms-service:8080, egov-user:8080, egov-idgen:8080]
 
   egov-accesscontrol:
     tag: v2.9.0-5921476254-41
@@ -98,7 +129,7 @@ services:
     data: true
     createTopics: true
     env:
-      EGOV_PERSIST_YML_REPO_PATH: file:///data/configs/configs/egov-persister/pgr-services-persister.yml,file:///data/configs/configs/egov-persister/egov-workflow-v2-persister.yml
+      EGOV_PERSIST_YML_REPO_PATH: file:///data/configs/configs/egov-persister/pgr-services-persister.yml,file:///data/configs/configs/egov-persister/egov-workflow-v2-persister.yml,file:///data/configs/configs/egov-persister/hrms-employee-persister.yml
 
   pgr-services:
     tag: v2.9.0-060fcd8dc3-63

@@ -4,7 +4,9 @@
 
 [UPYOG](https://upyog.niua.org) is the open-source platform from India's National Institute of Urban Affairs (NIUA) that cities use to run services such as grievances, property tax and licences. It is a large set of Java microservices built on eGov's DIGIT.
 
-This repository starts its grievance module (PGR) on one machine with one command, using NIUA's published images. CI builds a fresh cluster on every push and takes a grievance from filed to closed.
+This repository starts its grievance module (PGR) on one machine with one command, using NIUA's published images. CI builds a fresh cluster on every push, takes a grievance from filed to closed through the API, then files another through the web app in a real browser.
+
+![A citizen's complaints in the web app: one open, one closed](docs/my-complaints.png)
 
 ## Run it
 
@@ -57,9 +59,23 @@ I worked on UPYOG deployments during my internship at NIUA, where I set up a loc
 | Services were killed for memory and restarted endlessly | Bounded Java heaps and a memory check before starting |
 | The bundled nginx ingress was too old for current clusters | The Traefik that ships with k3s |
 
+## Upstream fixes
+
+Getting this running turned up four bugs in UPYOG. The fixes are on branches of my forks, each one commit:
+
+| Bug | Fix |
+| --- | --- |
+| Workflow search caches an empty result, so a workflow created just after stays invisible | [`fix/workflow-empty-search-cache`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/workflow-empty-search-cache) |
+| The gateway sends `Transfer-Encoding` twice, and Traefik answers 500 | [`fix/gateway-duplicate-transfer-encoding`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/gateway-duplicate-transfer-encoding) |
+| HRMS crashes the first time it starts on a new database | [`fix/hrms-first-start`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/hrms-first-start) |
+| The Helm charts use an Ingress API removed in Kubernetes 1.22 | [`fix/ingress-networking-v1`](https://github.com/ManyaJainrkm/UPYOG-DevOps/tree/fix/ingress-networking-v1) |
+
+The images here do not have these fixes yet, so the chart works around the first two, and HRMS restarts once on first install.
+
 ## Limits
 
-- Grievances only. Property tax, licences and payments are not included.
+- Grievances only. The web app's menus also list services such as property tax and licences, but those are not running.
+- The map step of the complaint form needs a Google Maps key. Skip it.
 - File uploads are off, because there is no file store.
 - For local use only: one replica of everything, a fixed citizen password and no TLS. It listens on localhost.
 - `egov-user` is pinned one release back, because citizen signup fails in the newest image. That older build has a login weakness NIUA has since fixed, so do not expose this to a network.

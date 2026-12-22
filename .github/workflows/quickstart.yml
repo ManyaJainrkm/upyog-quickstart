@@ -1,7 +1,7 @@
 name: Quickstart
 on:
   push:
-    branches: [main, bring-up]
+    branches: [main]
   pull_request:
   workflow_dispatch:
   schedule:

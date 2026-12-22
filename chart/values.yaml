@@ -153,6 +153,9 @@ services:
       EGOV_AUTH_SERVICE_HOST: http://egov-user:8080/
       IS_ENVIRONMENT_CENTRAL_INSTANCE: "false"
       EGOV_STATELEVEL_TENANT: pg
+      # The image sets this list of headers to "false", so it forwards Transfer-Encoding twice and strict
+      # proxies such as Traefik answer 500. This is Spring's default list.
+      SPRING_CLOUD_GATEWAY_FILTER_REMOVEHOPBYHOP_HEADERS: connection,keep-alive,te,trailer,transfer-encoding,proxy-authorization,proxy-authenticate,x-application-context,upgrade
       # The default of 5 requests a second is too low for one page load of the UI.
       SPRING_DATA_REDIS_DEFAULT_REPLENISHRATE: "100"
       SPRING_DATA_REDIS_DEFAULT_BURSTCAPACITY: "200"

@@ -67,7 +67,8 @@ up() {
   need docker k3d kubectl helm jq
   check_memory
   if ! k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
-    k3d cluster create "$CLUSTER" --image "$K3S_IMAGE" --port "$PORT:80@loadbalancer" \
+    # Reachable from this machine only: the demo has weak logins on purpose.
+    k3d cluster create "$CLUSTER" --image "$K3S_IMAGE" --port "127.0.0.1:$PORT:80@loadbalancer" \
       --kubeconfig-update-default=false --wait
   fi
   k3d kubeconfig get "$CLUSTER" >"$KUBECONFIG" && chmod 600 "$KUBECONFIG"

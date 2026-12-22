@@ -32,6 +32,7 @@ jobs:
         run: curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.1/install.sh | TAG=v5.8.1 bash
       - run: ./quickstart.sh up
       - run: ./quickstart.sh test
+        env: { MOBILE: "9876543210" }
       - name: Record memory use
         run: |
           export KUBECONFIG=$PWD/.kubeconfig
@@ -41,7 +42,8 @@ jobs:
         run: |
           npm install --no-save --silent playwright@1.49.1
           npx playwright install --with-deps chromium >/dev/null
-          node scripts/ui-check.mjs
+          export KUBECONFIG=$PWD/.kubeconfig
+          DEMO_PASSWORD=$(kubectl get secret demo-users -n egov -o jsonpath='{.data.password}' | base64 -d) node scripts/ui-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: screenshots, if-no-files-found: ignore }
@@ -50,6 +52,10 @@ jobs:
         run: |
           export KUBECONFIG=$PWD/.kubeconfig
           kubectl get pods -A -o wide
+          kubectl port-forward -n egov svc/gateway 18080:8080 >/dev/null &
+          sleep 3
+          echo "gateway response headers:"
+          curl -s -o /dev/null -D - -H 'Content-Type: application/json' -d '{"RequestInfo":{}}' 'localhost:18080/localization/messages/v1/_search?locale=en_IN&tenantId=pg&module=rainmaker-pgr' || true
           for pod in $(kubectl get pods -n egov -o name); do
             echo "::group::$pod"
             kubectl logs -n egov "$pod" --all-containers --tail=3000 |

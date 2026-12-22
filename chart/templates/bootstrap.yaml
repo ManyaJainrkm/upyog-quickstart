@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: bootstrap }
+data:
+{{ (.Files.Glob "files/bootstrap/*").AsConfig | indent 2 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bootstrap
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: {{ .Values.images.curl }}
+          command: [sh, /bootstrap/bootstrap.sh]
+          env:
+            - { name: STATE, value: {{ .Values.tenant }} }
+            - { name: CITY, value: {{ .Values.city }} }
+            - { name: DEMO_PASSWORD, valueFrom: { secretKeyRef: { name: demo-users, key: password } } }
+          volumeMounts: [{ name: bootstrap, mountPath: /bootstrap }]
+      volumes: [{ name: bootstrap, configMap: { name: bootstrap } }]

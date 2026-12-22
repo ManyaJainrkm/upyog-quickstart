@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: upyog-ui }
+data:
+{{ (.Files.Glob "files/ui/*").AsConfig | indent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: upyog-ui }
+spec:
+  selector: { app: upyog-ui }
+  ports: [{ port: 80 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: upyog-ui }
+spec:
+  selector: { matchLabels: { app: upyog-ui } }
+  template:
+    metadata:
+      labels: { app: upyog-ui }
+      annotations: { checksum/config: {{ (.Files.Glob "files/ui/*").AsConfig | sha256sum }} }
+    spec:
+      containers:
+        - name: ui
+          image: {{ .Values.ui.image }}
+          ports: [{ containerPort: 80 }]
+          readinessProbe: { httpGet: { path: /upyog-ui/, port: 80 } }
+          resources: { requests: { memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf }
+            - { name: config, mountPath: /config/globalConfigs.js, subPath: globalConfigs.js }
+      volumes: [{ name: config, configMap: { name: upyog-ui } }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: upyog }
+spec:
+  rules:
+    - http:
+        paths:
+          {{- range list "/upyog-ui" "/globalConfigs.js" "/images" }}
+          - { path: {{ . }}, pathType: Prefix, backend: { service: { name: upyog-ui, port: { number: 80 } } } }
+          {{- end }}
+          - { path: /, pathType: Exact, backend: { service: { name: upyog-ui, port: { number: 80 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: gateway, port: { number: 8080 } } } }

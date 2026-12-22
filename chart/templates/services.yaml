@@ -1,0 +1,105 @@
+{{- range $name, $svc := .Values.services }}
+{{- $image := printf "%s/%s" $.Values.registry $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: { app: {{ $name }}, tier: upyog }
+spec:
+  selector: { app: {{ $name }} }
+  ports: [{ name: http, port: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: { app: {{ $name }}, tier: upyog }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  progressDeadlineSeconds: 1500
+  selector: { matchLabels: { app: {{ $name }} } }
+  template:
+    metadata:
+      labels: { app: {{ $name }}, tier: upyog }
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: wait
+          image: {{ $.Values.images.busybox }}
+          command: [sh, -c]
+          args:
+            - |
+              for target in {{ join " " (concat (list "postgres:5432" "kafka.backbone:9092") ($svc.waitFor | default list)) }}; do
+                until nc -z -w 2 "${target%:*}" "${target#*:}"; do echo "waiting for $target"; sleep 3; done
+              done
+        {{- if $svc.data }}
+        - name: fetch-data
+          image: {{ $.Values.images.curl }}
+          command: [sh, -ec]
+          args:
+            - |
+              {{- range $dir, $src := $.Values.data }}
+              mkdir -p /data/{{ $dir }}
+              curl -fsSL --retry 5 --retry-all-errors -o /tmp/{{ $dir }}.tgz https://codeload.github.com/{{ $src.repo }}/tar.gz/{{ $src.commit }}
+              tar -xzf /tmp/{{ $dir }}.tgz --strip-components=1 -C /data/{{ $dir }}
+              {{- end }}
+          volumeMounts: [{ name: data, mountPath: /data }]
+        {{- end }}
+        {{- if $svc.createTopics }}
+        - name: create-topics
+          image: {{ $.Values.images.kafka }}
+          command: [bash, -ec]
+          args:
+            - |
+              for topic in {{ join " " $.Values.kafkaTopics }}; do
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka.backbone:9092 --create --if-not-exists --topic "$topic"
+              done
+        {{- end }}
+        {{- if $svc.migrate }}
+        - name: migrate
+          image: {{ $image }}-db:{{ $svc.tag }}
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/upyog" }
+            - { name: SCHEMA_TABLE, value: {{ $svc.migrate }} }
+            - { name: FLYWAY_USER, value: upyog }
+            - { name: FLYWAY_PASSWORD, valueFrom: { secretKeyRef: { name: db, key: password } } }
+            - { name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/sql" }
+        {{- end }}
+      containers:
+        - name: app
+          image: {{ $image }}:{{ $svc.tag }}
+          ports: [{ name: http, containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: upyog-common }
+            {{- with $svc.secretEnv }}
+            - secretRef: { name: {{ . }} }
+            {{- end }}
+          env:
+            - { name: SPRING_DATASOURCE_PASSWORD, valueFrom: { secretKeyRef: { name: db, key: password } } }
+            {{- range $key, $value := $svc.env }}
+            - { name: {{ $key }}, value: {{ $value | quote }} }
+            {{- end }}
+          startupProbe:
+            {{- include "probe" $svc | nindent 12 }}
+            periodSeconds: 5
+            failureThreshold: 180
+          readinessProbe:
+            {{- include "probe" $svc | nindent 12 }}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: 8080 }
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 50m, memory: {{ $.Values.java.memoryRequest }} }
+            limits: { memory: {{ $.Values.java.memoryLimit }} }
+          {{- if $svc.data }}
+          volumeMounts: [{ name: data, mountPath: /data, readOnly: true }]
+          {{- end }}
+      {{- if $svc.data }}
+      volumes: [{ name: data, emptyDir: {} }]
+      {{- end }}
+{{- end }}

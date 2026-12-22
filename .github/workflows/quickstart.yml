@@ -1,0 +1,44 @@
+name: Quickstart
+on:
+  push:
+    branches: [main, bring-up]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 5 * * 1" # weekly, to notice if an upstream image or data commit disappears
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck quickstart.sh scripts/*.sh chart/files/bootstrap/bootstrap.sh
+      - run: helm lint chart
+
+  end-to-end:
+    runs-on: ubuntu-latest # 4 CPUs and 16 GB for public repositories
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install k3d
+        run: curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.1/install.sh | TAG=v5.8.1 bash
+      - run: ./quickstart.sh up
+      - run: ./quickstart.sh test
+      - name: Collect logs
+        if: failure()
+        run: |
+          export KUBECONFIG=$PWD/.kubeconfig
+          kubectl get pods -A -o wide
+          for pod in $(kubectl get pods -n egov -o name); do
+            echo "::group::$pod"
+            kubectl logs -n egov "$pod" --all-containers --tail=80 || true
+            echo "::endgroup::"
+          done

@@ -1,0 +1,178 @@
+{
+  "tenantId": "pg",
+  "businessService": "PGR",
+  "business": "pgr-services",
+  "businessServiceSla": 432000000,
+  "states": [
+    {
+      "state": null,
+      "applicationStatus": null,
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": true,
+      "isTerminateState": false,
+      "isStateUpdatable": true,
+      "actions": [
+        {
+          "action": "APPLY",
+          "nextState": "PENDINGFORASSIGNMENT",
+          "roles": [
+            "CITIZEN",
+            "CSR"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "PENDINGFORASSIGNMENT",
+      "applicationStatus": "PENDINGFORASSIGNMENT",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": false,
+      "isStateUpdatable": false,
+      "actions": [
+        {
+          "action": "ASSIGN",
+          "nextState": "PENDINGATLME",
+          "roles": [
+            "GRO",
+            "DGRO"
+          ]
+        },
+        {
+          "action": "REJECT",
+          "nextState": "REJECTED",
+          "roles": [
+            "GRO",
+            "DGRO"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "PENDINGFORREASSIGNMENT",
+      "applicationStatus": "PENDINGFORREASSIGNMENT",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": false,
+      "isStateUpdatable": false,
+      "actions": [
+        {
+          "action": "ASSIGN",
+          "nextState": "PENDINGATLME",
+          "roles": [
+            "GRO",
+            "DGRO"
+          ]
+        },
+        {
+          "action": "REJECT",
+          "nextState": "REJECTED",
+          "roles": [
+            "GRO",
+            "DGRO"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "PENDINGATLME",
+      "applicationStatus": "PENDINGATLME",
+      "sla": 259200000,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": false,
+      "isStateUpdatable": false,
+      "actions": [
+        {
+          "action": "RESOLVE",
+          "nextState": "RESOLVED",
+          "roles": [
+            "PGR_LME"
+          ]
+        },
+        {
+          "action": "REASSIGN",
+          "nextState": "PENDINGFORREASSIGNMENT",
+          "roles": [
+            "PGR_LME"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "REJECTED",
+      "applicationStatus": "REJECTED",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": true,
+      "isStateUpdatable": false,
+      "actions": [
+        {
+          "action": "REOPEN",
+          "nextState": "PENDINGFORASSIGNMENT",
+          "roles": [
+            "CITIZEN",
+            "CSR"
+          ]
+        },
+        {
+          "action": "RATE",
+          "nextState": "CLOSEDAFTERREJECTION",
+          "roles": [
+            "CITIZEN"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "RESOLVED",
+      "applicationStatus": "RESOLVED",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": true,
+      "isStateUpdatable": false,
+      "actions": [
+        {
+          "action": "REOPEN",
+          "nextState": "PENDINGFORASSIGNMENT",
+          "roles": [
+            "CITIZEN",
+            "CSR"
+          ]
+        },
+        {
+          "action": "RATE",
+          "nextState": "CLOSEDAFTERRESOLUTION",
+          "roles": [
+            "CITIZEN"
+          ]
+        }
+      ]
+    },
+    {
+      "state": "CLOSEDAFTERREJECTION",
+      "applicationStatus": "CLOSEDAFTERREJECTION",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": true,
+      "isStateUpdatable": false,
+      "actions": null
+    },
+    {
+      "state": "CLOSEDAFTERRESOLUTION",
+      "applicationStatus": "CLOSEDAFTERRESOLUTION",
+      "sla": null,
+      "docUploadRequired": false,
+      "isStartState": false,
+      "isTerminateState": true,
+      "isStateUpdatable": false,
+      "actions": null
+    }
+  ]
+}

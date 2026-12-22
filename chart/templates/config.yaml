@@ -1,0 +1,32 @@
+# Settings every UPYOG service shares. Spring maps each name to the matching property.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: upyog-common }
+data:
+  SERVER_PORT: "8080"
+  JAVA_OPTS: {{ .Values.java.options | quote }}
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/upyog
+  SPRING_DATASOURCE_USERNAME: upyog
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+  # Migrations run in init containers, not inside the services.
+  SPRING_FLYWAY_ENABLED: "false"
+  FLYWAY_ENABLED: "false"
+  KAFKA_CONFIG_BOOTSTRAP_SERVER_CONFIG: kafka.backbone:9092
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka.backbone:9092
+  SPRING_REDIS_HOST: redis.backbone
+  SPRING_DATA_REDIS_HOST: redis.backbone
+  MANAGEMENT_ENDPOINTS_WEB_BASE_PATH: /
+  OTEL_SDK_DISABLED: "true"
+  OTEL_TRACES_EXPORTER: none
+  EGOV_STATE_LEVEL_TENANT_ID: {{ .Values.tenant }}
+  EGOV_STATELEVEL_TENANTID: {{ .Values.tenant }}
+  STATE_LEVEL_TENANT_ID: {{ .Values.tenant }}
+  EGOV_MDMS_HOST: http://egov-mdms-service:8080/
+  MDMS_HOST: http://egov-mdms-service:8080/
+  MDMS_SERVICE_HOST: http://egov-mdms-service:8080/
+  EGOV_USER_HOST: http://egov-user:8080/
+  EGOV_ENC_HOST: http://egov-enc-service:8080/
+  EGOV_IDGEN_HOST: http://egov-idgen:8080/
+  EGOV_WORKFLOW_HOST: http://egov-workflow-v2:8080/
+  EGOV_LOCALIZATION_HOST: http://egov-localization:8080
+  EGOV_SERVICES_ACCESSCONTROL_HOST: http://egov-accesscontrol:8080/

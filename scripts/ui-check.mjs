@@ -105,7 +105,8 @@ try {
   await done("Staff home");
 
   await open("/employee/pgr/inbox");
-  await page.getByText("Assigned to all").click();
+  await page.getByText("Assigned to all").waitFor();
+  await page.locator("input[type=radio]").nth(1).check({ force: true });
   await page.getByText(id).first().waitFor();
   await done("Staff inbox");
   console.log("The web app works.");

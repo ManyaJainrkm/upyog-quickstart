@@ -53,5 +53,6 @@ jobs:
           for pod in $(kubectl get pods -n egov -o name); do
             echo "::group::$pod"
             kubectl logs -n egov "$pod" --all-containers --tail=200 || true
+            kubectl logs -n egov "$pod" --previous --tail=60 2>/dev/null | sed 's/^/previous: /' || true
             echo "::endgroup::"
           done

@@ -29,6 +29,7 @@ kafkaTopics:
   - pgr-auto-escalation
   - save-hrms-employee
   - update-hrms-employee
+  - egov-hrms-update
   - egov.core.notification.sms.otp
   - audit-create
   - process-audit-records
@@ -151,8 +152,6 @@ services:
       EGOV_AUTH_SERVICE_HOST: http://egov-user:8080/
       IS_ENVIRONMENT_CENTRAL_INSTANCE: "false"
       EGOV_STATELEVEL_TENANT: pg
-      # Its tracing setup needs the SDK present. Nothing is exported.
-      OTEL_SDK_DISABLED: "false"
       # The default of 5 requests a second is too low for one page load of the UI.
       SPRING_DATA_REDIS_DEFAULT_REPLENISHRATE: "100"
       SPRING_DATA_REDIS_DEFAULT_BURSTCAPACITY: "200"

@@ -16,8 +16,10 @@ data:
   SPRING_REDIS_HOST: redis.backbone
   SPRING_DATA_REDIS_HOST: redis.backbone
   MANAGEMENT_ENDPOINTS_WEB_BASE_PATH: /
-  OTEL_SDK_DISABLED: "true"
+  # No tracing backend here. The SDK itself must stay on, because some services fail to start without it.
   OTEL_TRACES_EXPORTER: none
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
   EGOV_STATE_LEVEL_TENANT_ID: {{ .Values.tenant }}
   EGOV_STATELEVEL_TENANTID: {{ .Values.tenant }}
   STATE_LEVEL_TENANT_ID: {{ .Values.tenant }}

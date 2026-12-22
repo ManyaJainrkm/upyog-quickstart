@@ -51,7 +51,7 @@ load_labels() {
   curl -fsSL --retry 5 -o /tmp/seed.json "$LABELS_URL"
   jq -c --arg t "$STATE" '
     [.item[] | select(.name | startswith("Upsert")) | .request.body.raw | fromjson | .messages[]]
-    | unique_by([.module, .locale, .code]) | _nwise(400) | {tenantId: $t, messages: .}' /tmp/seed.json >/tmp/batches
+    | unique_by([.module, .locale, .code]) | range(0; length; 400) as $i | {tenantId: $t, messages: .[$i:$i + 400]}' /tmp/seed.json >/tmp/batches
   while read -r batch; do echo "$batch" | post "$LABELS/_upsert" >/dev/null; done </tmp/batches
   echo "UI labels loaded"
 }

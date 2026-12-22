@@ -32,14 +32,39 @@ check_memory() {
   fi
 }
 
+crashing() { # pods with a container that keeps dying
+  kubectl get pods -A -o json | jq -r '.items[]
+    | select(any((.status.containerStatuses // []) + (.status.initContainerStatuses // []) | .[]; .restartCount >= 3 and .ready == false))
+    | "\(.metadata.namespace) \(.metadata.name)"'
+}
+
 diagnose() {
-  echo "Startup failed. Pods that are not ready:"
-  kubectl get pods -A | grep -vE 'Completed|([0-9]+)/\1 ' || true
-  kubectl get events -n egov --field-selector type=Warning --sort-by=.lastTimestamp | tail -15
+  echo "Startup failed. Pods:"
+  kubectl get pods -A
+  crashing | while read -r namespace pod; do
+    echo "--- last lines of $pod"
+    kubectl logs -n "$namespace" "$pod" --all-containers --previous --tail=40 2>/dev/null || true
+  done
+  kubectl logs -n egov job/bootstrap --tail=20 2>/dev/null || true
+}
+
+install() {
+  # Helm waits silently, so report progress and stop early when a service cannot start.
+  helm upgrade --install upyog chart --namespace egov --create-namespace --wait --timeout 25m >/dev/null &
+  local helm_pid=$!
+  while kill -0 "$helm_pid" 2>/dev/null; do
+    sleep 15
+    echo "$(date +%T) $(kubectl get deploy -n egov -o json | jq -r '"\([.items[] | select(.status.readyReplicas == 1)] | length) of \(.items | length) services ready; waiting for: \([.items[] | select(.status.readyReplicas != 1) | .metadata.name] | join(" "))"')"
+    if [[ -n $(crashing) ]]; then
+      kill "$helm_pid" 2>/dev/null || true
+      return 1
+    fi
+  done
+  wait "$helm_pid"
 }
 
 up() {
-  need docker k3d kubectl helm
+  need docker k3d kubectl helm jq
   check_memory
   if ! k3d cluster get "$CLUSTER" >/dev/null 2>&1; then
     k3d cluster create "$CLUSTER" --image "$K3S_IMAGE" --port "$PORT:80@loadbalancer" \
@@ -47,7 +72,7 @@ up() {
   fi
   k3d kubeconfig get "$CLUSTER" >"$KUBECONFIG" && chmod 600 "$KUBECONFIG"
   echo "Starting UPYOG. This takes 5 to 15 minutes the first time."
-  helm upgrade --install upyog chart --namespace egov --create-namespace --wait --timeout 25m || { diagnose; exit 1; }
+  install || { diagnose; exit 1; }
   echo "Ready: http://localhost:$PORT"
   login
 }

@@ -33,7 +33,7 @@ jobs:
       - run: ./quickstart.sh up
       - run: ./quickstart.sh test
       - name: Collect logs
-        if: failure()
+        if: failure() || cancelled()
         run: |
           export KUBECONFIG=$PWD/.kubeconfig
           kubectl get pods -A -o wide

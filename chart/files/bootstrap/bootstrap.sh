@@ -2,7 +2,7 @@
 # Creates the demo staff and the grievance workflow. Safe to run again.
 set -eu
 
-request_info='{"apiId":"Rainmaker","ver":"1.0","ts":0,"action":"","did":"1","key":"","msgId":"bootstrap|en_IN","userInfo":{"id":1,"uuid":"bootstrap","userName":"bootstrap","name":"bootstrap","type":"SYSTEM","tenantId":"'$STATE'","roles":[{"name":"Superuser","code":"SUPERUSER","tenantId":"'$STATE'"}]}}'
+request_info='{"apiId":"Rainmaker","ver":"1.0","ts":0,"action":"","did":"1","key":"","msgId":"bootstrap|en_IN","userInfo":{"id":1,"uuid":"bootstrap","userName":"bootstrap","name":"bootstrap","type":"SYSTEM","tenantId":"'"$STATE"'","roles":[{"name":"Superuser","code":"SUPERUSER","tenantId":"'"$STATE"'"}]}}'
 
 post() { # url json -> body on stdout, fails on an HTTP error
   code=$(curl -sS -o /tmp/response -w '%{http_code}' -H 'Content-Type: application/json' -d "$2" "$1")
@@ -14,10 +14,10 @@ role() { printf '{"name":"%s","code":"%s","tenantId":"%s"}' "$1" "$1" "$2"; }
 
 create_user() { # username mobile roles
   found=$(post http://egov-user:8080/user/_search \
-    '{"RequestInfo":'"$request_info"',"tenantId":"'$CITY'","userName":"'$1'","userType":"EMPLOYEE"}') || { echo "$found"; exit 1; }
+    '{"RequestInfo":'"$request_info"',"tenantId":"'"$CITY"'","userName":"'"$1"'","userType":"EMPLOYEE"}') || { echo "$found"; exit 1; }
   case $found in *'"uuid"'*) echo "user $1 exists"; return ;; esac
   out=$(post http://egov-user:8080/user/users/_createnovalidate \
-    '{"requestInfo":'"$request_info"',"user":{"userName":"'$1'","name":"'$1'","mobileNumber":"'$2'","type":"EMPLOYEE","active":true,"password":"'$DEMO_PASSWORD'","tenantId":"'$CITY'","roles":['"$3"']}}') \
+    '{"requestInfo":'"$request_info"',"user":{"userName":"'"$1"'","name":"'"$1"'","mobileNumber":"'"$2"'","type":"EMPLOYEE","active":true,"password":"'"$DEMO_PASSWORD"'","tenantId":"'"$CITY"'","roles":['"$3"']}}') \
     || { echo "could not create $1: $out"; exit 1; }
   echo "user $1 created"
 }

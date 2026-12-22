@@ -46,10 +46,13 @@ java:
 # migrate   Flyway history table. Set it and the matching "-db" image runs first
 # waitFor   host:port pairs that must accept connections before the service starts
 # data      mount the master data and configs at /data
+# public    reachable through the gateway. Everything else stays inside the cluster
+# config    ConfigMap to mount at /config
 services:
   egov-mdms-service:
     tag: v2.9.0-3654216a04-37
     context: egov-mdms-service
+    public: true
     data: true
     env:
       EGOV_MDMS_CONF_PATH: /data/mdms/data
@@ -67,6 +70,7 @@ services:
     # Build 249 is newer, but citizen signup fails there: it needs a ClientDetailsService bean that build lacks.
     tag: v2.9.1-0dda22dfe8-246
     context: user
+    public: true
     migrate: egov_user_schema
     waitFor: [egov-enc-service:8080, "redis.backbone:6379"]
     env:
@@ -88,6 +92,7 @@ services:
   egov-localization:
     tag: v2.9.0-a9be5cfcb0-33
     context: localization
+    public: true
     migrate: egov_localization_schema
     waitFor: ["redis.backbone:6379"]
 
@@ -99,27 +104,32 @@ services:
   user-otp:
     tag: v2.9.0-3654216a04-21
     context: user-otp
+    public: true
     waitFor: [egov-otp:8080, egov-user:8080]
 
   egov-location:
     tag: v2.9.0-a9be5cfcb0-49
     context: egov-location
+    public: true
     waitFor: [egov-mdms-service:8080]
 
   egov-hrms:
     tag: v2.0.0-05f1b10692-38
     context: egov-hrms
+    public: true
     migrate: egov_hrms_schema
     waitFor: [egov-mdms-service:8080, egov-user:8080, egov-idgen:8080]
 
   egov-accesscontrol:
     tag: v2.9.0-5921476254-41
     context: access
+    public: true
     waitFor: [egov-mdms-service:8080]
 
   egov-workflow-v2:
     tag: v2.9.0-a9be5cfcb0-69
     context: egov-workflow-v2
+    public: true
     migrate: egov_workflow_v2_schema
     waitFor: [egov-mdms-service:8080, egov-user:8080]
     env:
@@ -136,6 +146,7 @@ services:
   pgr-services:
     tag: v2.9.0-060fcd8dc3-63
     context: pgr-services
+    public: true
     migrate: pgr_services_schema
     waitFor: [egov-mdms-service:8080, egov-user:8080, egov-idgen:8080, egov-workflow-v2:8080]
     env:
@@ -148,6 +159,7 @@ services:
   gateway:
     tag: v1.0.1-3654216a04-47
     waitFor: [egov-user:8080, egov-accesscontrol:8080]
+    config: gateway-routes
     env:
       EGOV_AUTHORIZE_ACCESS_CONTROL_HOST: http://egov-accesscontrol:8080/
       EGOV_AUTH_SERVICE_HOST: http://egov-user:8080/
@@ -156,9 +168,7 @@ services:
       # The image sets this list of headers to "false", so it forwards Transfer-Encoding twice and strict
       # proxies such as Traefik answer 500. This is Spring's default list.
       SPRING_CLOUD_GATEWAY_FILTER_REMOVEHOPBYHOP_HEADERS: connection,keep-alive,te,trailer,transfer-encoding,proxy-authorization,proxy-authenticate,x-application-context,upgrade
-      # The default of 5 requests a second is too low for one page load of the UI.
-      SPRING_DATA_REDIS_DEFAULT_REPLENISHRATE: "100"
-      SPRING_DATA_REDIS_DEFAULT_BURSTCAPACITY: "200"
+      SPRING_ROUTES_FILEPATH: file:/config/routes.properties
 
 ui:
   image: upyogio/upyog-ui:v2.0.0-9438ae3204-221

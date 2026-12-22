@@ -24,7 +24,7 @@ login() { # username password tenant type
   local out
   out=$(curl -sS --max-time 60 "$BASE_URL/user/oauth/token" -u egov-user-client: \
     --data-urlencode "username=$1" --data-urlencode "password=$2" -d "tenantId=$3&userType=$4&grant_type=password&scope=read")
-  jq -e .access_token >/dev/null 2>&1 <<<"$out" || fail "login as $1" "$out"
+  jq -e .access_token >/dev/null 2>&1 <<<"$out" || fail "login as $1" "${out:-empty response}"
   jq '{apiId: "Rainmaker", ver: "1.0", msgId: "test|en_IN", authToken: .access_token, userInfo: .UserRequest}' <<<"$out"
 }
 

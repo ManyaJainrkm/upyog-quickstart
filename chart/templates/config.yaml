@@ -37,3 +37,20 @@ data:
   EGOV_SERVICES_EGOV_MDMS_HOSTNAME: http://egov-mdms-service:8080/
   EGOV_LOCALISATION_HOST: http://egov-localization:8080
   EGOV_SERVICES_ACCESSCONTROL_HOST: http://egov-accesscontrol:8080/
+---
+# Replaces the gateway's built-in routes. Those allow 2 requests a second per IP address, and behind an
+# ingress every user has the same address.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: gateway-routes }
+data:
+  routes.properties: |
+    {{- $i := 0 }}
+    {{- range $name, $svc := .Values.services }}
+    {{- if $svc.public }}
+    spring.cloud.gateway.routes[{{ $i }}].id={{ $name }}
+    spring.cloud.gateway.routes[{{ $i }}].uri=http://{{ $name }}:8080/
+    spring.cloud.gateway.routes[{{ $i }}].predicates[0]=Path=/{{ $svc.context }}/**
+    {{- $i = add $i 1 }}
+    {{- end }}
+    {{- end }}

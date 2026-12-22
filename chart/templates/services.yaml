@@ -96,10 +96,20 @@ spec:
           resources:
             requests: { cpu: 50m, memory: {{ $.Values.java.memoryRequest }} }
             limits: { memory: {{ $.Values.java.memoryLimit }} }
-          {{- if $svc.data }}
-          volumeMounts: [{ name: data, mountPath: /data, readOnly: true }]
+          {{- if or $svc.data $svc.config }}
+          volumeMounts:
+            {{- if $svc.data }}
+            - { name: data, mountPath: /data, readOnly: true }
+            {{- end }}
+            {{- if $svc.config }}
+            - { name: config, mountPath: /config, readOnly: true }
+            {{- end }}
+      volumes:
+        {{- if $svc.data }}
+        - { name: data, emptyDir: {} }
+        {{- end }}
+        {{- with $svc.config }}
+        - { name: config, configMap: { name: {{ . }} } }
+        {{- end }}
           {{- end }}
-      {{- if $svc.data }}
-      volumes: [{ name: data, emptyDir: {} }]
-      {{- end }}
 {{- end }}

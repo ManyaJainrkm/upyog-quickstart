@@ -40,8 +40,9 @@ async function choose(nth, name) {
   await (name ? options.filter({ hasText: name }) : options).first().click();
 }
 
-const next = () => page.getByRole("button", { name: /^(next|submit)$/i }).click();
-const skip = () => page.getByText(/skip/i).first().click();
+// The UI wraps button labels in <header>, which hides them from getByRole.
+const next = () => page.locator("button.submit-bar:visible:enabled").first().click();
+const skip = () => page.getByText(/skip/i).last().click();
 const at = (step) => page.waitForURL(`**/create-complaint/${step}`);
 
 try {

@@ -72,9 +72,6 @@ services:
       # Citizens log in with a one-time password. No SMS gateway here, so it is fixed.
       CITIZEN_LOGIN_PASSWORD_OTP_FIXED_ENABLED: "true"
       OTP_VALIDATION_REGISTER_MANDATORY: "false"
-      # Signup logs the citizen in by posting to this host plus "/auth/token", a path that does not
-      # exist in this release. Ending the host in a query string sends it to the real token endpoint.
-      EGOV_USER_HOST: http://egov-user:8080/user/oauth/token?path=
 
   egov-idgen:
     tag: v2.9.0-a9be5cfcb0-39

@@ -13,7 +13,7 @@ fail() { printf 'FAILED: %s\n%.2000s\n' "$1" "$2" >&2; exit 1; }
 
 post() { # path json
   local out code
-  out=$(curl -sS --retry 4 --retry-delay 3 --max-time 60 -w '\n%{http_code}' \
+  out=$(curl -sS --max-time 60 -w '\n%{http_code}' \
     -H 'Content-Type: application/json' -d "$2" "$BASE_URL$1")
   code=${out##*$'\n'} out=${out%$'\n'*}
   [[ $code == 2* ]] || fail "$1 returned $code" "$out"

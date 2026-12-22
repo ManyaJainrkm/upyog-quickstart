@@ -37,6 +37,23 @@ await attempt("citizen", async () => {
   await shot("citizen-home");
   await go("my-complaints", "/upyog-ui/citizen/pgr/complaints");
   await go("new-complaint", "/upyog-ui/citizen/pgr/create-complaint/complaint-type");
+  for (let step = 1; step <= 10; step++) {
+    const before = page.url();
+    for (const box of await page.locator("main input.employee-select-wrap--elipses:visible, .citizen .employee-select-wrap--elipses:visible, .employee-select-wrap--elipses:visible").all()) {
+      await box.click().catch(() => {});
+      const options = page.locator(".options-card > *:visible, .profile-dropdown--item:visible");
+      console.log("options:", (await options.allInnerTexts()).slice(0, 8).join(" ; "));
+      if (await options.count()) await options.first().click();
+      await page.waitForTimeout(700);
+    }
+    for (const area of await page.locator("textarea:visible").all()) await area.fill("Streetlight not working");
+    await shot(`complaint-step${step}`);
+    const go = page.locator("button.submit-bar:visible:enabled, .submit-bar:visible:not(.submit-bar-disabled)");
+    const skip = page.getByText(/skip/i);
+    if (await go.count()) await go.first().click(); else if (await skip.count()) await skip.first().click(); else break;
+    await page.waitForTimeout(1500);
+    if (page.url() === before && /response/.test(before)) break;
+  }
 });
 await fresh();
 await attempt("staff", async () => {

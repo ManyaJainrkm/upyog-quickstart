@@ -45,7 +45,12 @@ kind: ConfigMap
 metadata: { name: gateway-routes }
 data:
   routes.properties: |
-    {{- $i := 0 }}
+    # The UI asks MDMS v2 for some master data. The v1 service answers the same query in the same shape.
+    spring.cloud.gateway.routes[0].id=mdms-v2
+    spring.cloud.gateway.routes[0].uri=http://egov-mdms-service:8080/
+    spring.cloud.gateway.routes[0].predicates[0]=Path=/mdms-v2/v1/_search
+    spring.cloud.gateway.routes[0].filters[0]=SetPath=/egov-mdms-service/v1/_search
+    {{- $i := 1 }}
     {{- range $name, $svc := .Values.services }}
     {{- if $svc.public }}
     spring.cloud.gateway.routes[{{ $i }}].id={{ $name }}

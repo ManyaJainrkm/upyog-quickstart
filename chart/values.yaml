@@ -168,6 +168,9 @@ services:
       # The image sets this list of headers to "false", so it forwards Transfer-Encoding twice and strict
       # proxies such as Traefik answer 500. This is Spring's default list.
       SPRING_CLOUD_GATEWAY_FILTER_REMOVEHOPBYHOP_HEADERS: connection,keep-alive,te,trailer,transfer-encoding,proxy-authorization,proxy-authenticate,x-application-context,upgrade
+      # Paths that work without logging in. The image's own lists are longer and include creating users.
+      EGOV_OPEN_ENDPOINTS_WHITELIST: /user/oauth/token,/user/citizen/_create,/user-otp/v1/_send,/localization/messages/v1/_search,/egov-mdms-service/v1/_search,/mdms-v2/v1/_search
+      EGOV_MIXED_MODE_ENDPOINTS_WHITELIST: /filestore/v1/files/url
       SPRING_ROUTES_FILEPATH: file:/config/routes.properties
 
 ui:

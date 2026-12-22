@@ -59,16 +59,16 @@ I worked on UPYOG deployments during my internship at NIUA, where I set up a loc
 | Services were killed for memory and restarted endlessly | Bounded Java heaps and a memory check before starting |
 | The bundled nginx ingress was too old for current clusters | The Traefik that ships with k3s |
 
-## Upstream fixes
+## Fixes to UPYOG
 
-Getting this running turned up four bugs in UPYOG. The fixes are on branches of my forks, each one commit:
+Getting this running turned up four bugs in UPYOG. I fixed them in my own forks. They have not been submitted to NIUA:
 
 | Bug | Fix |
 | --- | --- |
-| Workflow search caches an empty result, so a workflow created just after stays invisible | [`fix/workflow-empty-search-cache`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/workflow-empty-search-cache) |
-| The gateway sends `Transfer-Encoding` twice, and Traefik answers 500 | [`fix/gateway-duplicate-transfer-encoding`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/gateway-duplicate-transfer-encoding) |
-| HRMS crashes the first time it starts on a new database | [`fix/hrms-first-start`](https://github.com/ManyaJainrkm/UPYOG-NIUA/tree/fix/hrms-first-start) |
-| The Helm charts use an Ingress API removed in Kubernetes 1.22 | [`fix/ingress-networking-v1`](https://github.com/ManyaJainrkm/UPYOG-DevOps/tree/fix/ingress-networking-v1) |
+| Workflow search caches an empty result, so a workflow created just after stays invisible | [UPYOG-NIUA PR 2](https://github.com/ManyaJainrkm/UPYOG-NIUA/pull/2) |
+| The gateway sends `Transfer-Encoding` twice, and Traefik answers 500 | [UPYOG-NIUA PR 3](https://github.com/ManyaJainrkm/UPYOG-NIUA/pull/3) |
+| HRMS crashes the first time it starts on a new database | [UPYOG-NIUA PR 1](https://github.com/ManyaJainrkm/UPYOG-NIUA/pull/1) |
+| The Helm charts use an Ingress API removed in Kubernetes 1.22 | [UPYOG-DevOps commit 3c7c7ec](https://github.com/ManyaJainrkm/UPYOG-DevOps/commit/3c7c7ec5ba29bc648319aac951d614e378f62c22) |
 
 The images here do not have these fixes yet, so the chart works around the first two, and HRMS restarts once on first install.
 
